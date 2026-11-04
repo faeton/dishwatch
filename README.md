@@ -104,11 +104,11 @@ comes back.
 ## What's shown on the dashboard
 
 - **Connection**: state, ready flags, live ping + drop, active alerts, bandwidth limits
-- **Link health**: 0–100 score synthesised from drop rate, obstruction and the SNR
-  flags, with drops weighted heaviest (Mini firmware doesn't expose numeric SNR;
-  only booleans like `isSnrAboveNoiseFloor`), obstruction percentage, valid time,
-  blocked time. Ping is shown separately and doesn't affect the score. 0 means no
-  internet; any working connection scores at least 1
+- **Link health**: 0–100 score synthesised from drop rate, obstruction, ping and
+  the SNR flags, with drops weighted heaviest and ping counting more as it climbs
+  (Mini firmware doesn't expose numeric SNR; only booleans like
+  `isSnrAboveNoiseFloor`). 0 means no internet; any working connection scores at
+  least 1. Also shows obstruction percentage, valid time, blocked time
 - **Aim**: azimuth / elevation / tilt, attitude estimator state, and the angles the
   dish *wants* (for placement)
 - **Location**: GPS lock, sat count, reverse-geocoded town/region via OpenStreetMap
@@ -173,7 +173,7 @@ These are genuine dish/firmware limitations, not missing features:
   `sl speed` runs a Mac-side `networkQuality` instead, which measures the same
   thing from your end.
 - **Numeric SNR in dB** — not exposed on Mini firmware. The dashboard synthesises
-  a 0–100 Link health score from drop rate, obstruction, and the SNR flags.
+  a 0–100 Link health score from drop rate, obstruction, ping, and the SNR flags.
 - **Temperature / voltage / current** — not exposed on Mini. Only `powerIn` (W)
   in the history ring.
 - **Stow / unstow** — the Mini has no actuators (`HAS_ACTUATORS_NO`), so there's

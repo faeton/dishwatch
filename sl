@@ -722,9 +722,9 @@ dash() {
   R_+=("${C_HDR}◎ Aim$(printf ' ')$(hr 35)${R}")
 
   # Dish firmware no longer exposes dB SNR. Synthesize a 0–100 Signal score
-  # from the metrics the dish DOES expose: drop rate, obstruction, SNR flags.
-  # score = 100 * (1 - 6*drop) * (1 - obstruction)   (all clamped), halved on bad SNR
-  # Ping is not an input: it has its own readout and varies a lot by location.
+  # from the metrics the dish DOES expose: drop rate, obstruction, ping, SNR flags.
+  # score = 100 * (1 - 6*drop) * (1 - obstruction) * ping_factor   (all clamped),
+  # halved on bad SNR. ping_factor is pingCurve in dash.go; keep the two equal.
   # 0 means no internet (not connected, or every ping lost); otherwise at least 1.
   local SIG_SCORE
   local SIG_MULT=1
@@ -734,7 +734,13 @@ dash() {
     if(\"$STATE\" != \"CONNECTED\" || d>=1){ print 0; exit }
     ds = 1-6*d; if(ds<0)ds=0;
     os = 1-o; if(os<0)os=0;
-    s = 100*ds*os*$SIG_MULT;
+    p=$PING;
+    n = split(\"20 30 90 100 150 200 300 500\", X, \" \");
+    split(\"1 0.99 0.85 0.80 0.70 0.55 0.30 0.15\", Y, \" \");
+    ps = Y[n]+0;
+    if(p <= X[1]+0) ps = Y[1]+0;
+    else for(i=2; i<=n; i++) if(p <= X[i]+0){ ps = Y[i-1] + (p-X[i-1])/(X[i]-X[i-1])*(Y[i]-Y[i-1]); break }
+    s = 100*ds*os*ps*$SIG_MULT;
     r = int(s+0.5); if(r<1)r=1; if(r>100)r=100;
     printf \"%d\", r
   }")

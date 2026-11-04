@@ -403,7 +403,7 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 	upBarPct := int(s.UplinkThroughputBps / 4e7 * 100)   // vs nominal 40 Mbps
 	pingBarPct := int(math.Min(s.PopPingLatencyMs, 100))
 
-	// Signal score — since dB SNR is hidden, synthesize from drop/obs/SNR flags.
+	// Signal score — since dB SNR is hidden, synthesize from drop/obs/ping/SNR flags.
 	sigScore := signalScore(s)
 
 	pingColor := ui.OK
@@ -763,10 +763,31 @@ var renderBank = func(w io.Writer, L ui.Layout, pv persisted, avgW float64) {}
 // reads 70 (amber), 10% reads 40 (red), and about 17% or more bottoms out at 1.
 const dropPenalty = 6
 
-// signalScore synthesises 0–100 from what the dish reports about the link
-// itself: drop rate, obstruction and the two SNR flags. Ping is deliberately
-// not an input. It has its own readout and varies a lot by location, so counting
-// it painted a clean link red: 90 ms with no drops read 39.
+// pingCurve maps ping to a score multiplier, as straight lines between points.
+// The points are how a link feels rather than anything measured: 20–30 ms is
+// perfect, 90 ms is noticeably short of it, and only very high ping alone turns
+// the score red. The old linear penalty read 39 at 90 ms with no drops. Beyond
+// the last point the multiplier holds, because a slow link is still a link.
+var pingCurve = []struct{ ms, factor float64 }{
+	{20, 1}, {30, 0.99}, {90, 0.85}, {100, 0.80},
+	{150, 0.70}, {200, 0.55}, {300, 0.30}, {500, 0.15},
+}
+
+func pingFactor(ms float64) float64 {
+	if ms <= pingCurve[0].ms {
+		return pingCurve[0].factor
+	}
+	for i := 1; i < len(pingCurve); i++ {
+		a, b := pingCurve[i-1], pingCurve[i]
+		if ms <= b.ms {
+			return a.factor + (ms-a.ms)/(b.ms-a.ms)*(b.factor-a.factor)
+		}
+	}
+	return pingCurve[len(pingCurve)-1].factor
+}
+
+// signalScore synthesises 0–100 from drop rate, obstruction, ping and the two
+// SNR flags.
 //
 // Drops are weighted by dropPenalty because they are what a person feels: taken
 // linearly, 5% loss read 95 and stayed cyan while calls were breaking up.
@@ -781,7 +802,7 @@ func signalScore(s *dish.Status) int {
 	o := s.ObstructionStats.FractionObstructed
 	ds := clampF(1-dropPenalty*d, 0, 1)
 	os := clampF(1-o, 0, 1)
-	score := 100 * ds * os
+	score := 100 * ds * os * pingFactor(s.PopPingLatencyMs)
 	if !s.IsSnrAboveNoiseFloor || s.IsSnrPersistentlyLow {
 		score *= 0.5
 	}
