@@ -78,6 +78,7 @@ sl speed              # LAN RTT to dish + macOS networkQuality internet test
 sl history            # 60s rolling means from the dish
 sl location           # raw GPS (if enabled in the Starlink app)
 sl map                # obstruction map summary
+sl clients            # devices on the Starlink router, with per-client data totals
 sl reboot             # reboot the dish
 sl pb [pct [wh] | -]  # anchor power-bank % (and optional Wh); `-` clears; no args = show
 sl raw '<json>'       # send an arbitrary gRPC request
@@ -165,10 +166,15 @@ where gauges are most linear.
 
 These are genuine dish/firmware limitations, not missing features:
 
-- **Wi-Fi clients list** — `wifi_get_clients` and friends are `Unimplemented` on
-  Mini firmware to unauthenticated callers. The iOS app sees them because it
-  authenticates with your SpaceX account; the CLI can't do that without the
-  app's signing key.
+- **Wi-Fi clients come from the router, not the dish** — `wifi_get_clients` is
+  `Unimplemented` at `192.168.100.1:9200`, but the Starlink router answers it
+  with no login at `192.168.1.1:9000` (`sl clients`; set `STARLINK_ROUTER` for
+  another address). It can only count what it can see: devices behind a second
+  router are one row, and third-party tools report no list at all in bypass mode.
+  Client MAC addresses may be partly masked. Wi-Fi clients get a live rate and
+  byte counts that restart whenever the device reconnects; wired clients only
+  have the router's rough MB totals (shown with `~`), which ran about 25% low on
+  download and well high on upload in one speed test.
 - **Dish-side speedtest** — same story; `start_speedtest` is `Unimplemented`.
   `sl speed` runs a Mac-side `networkQuality` instead, which measures the same
   thing from your end.

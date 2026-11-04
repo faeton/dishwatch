@@ -47,6 +47,10 @@ func dispatch(ctx context.Context, cmd string) {
 		if err := runMap(ctx); err != nil {
 			die(err)
 		}
+	case "clients":
+		if err := runClients(ctx); err != nil {
+			die(err)
+		}
 	case "reboot":
 		if err := runReboot(ctx); err != nil {
 			die(err)
@@ -109,7 +113,7 @@ func dispatch(ctx context.Context, cmd string) {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sl [status|dash|d|watch|w [sec]|events|ev [N]|history|location|loc|map|reboot|raw '<json>'|speed|pb [pct [wh] | -]|json]")
+	fmt.Fprintln(os.Stderr, "usage: sl [status|dash|d|watch|w [sec]|events|ev [N]|history|location|loc|map|clients|reboot|raw '<json>'|speed|pb [pct [wh] | -]|json]")
 	fmt.Fprintln(os.Stderr, "       json [--window sec] — machine-readable snapshot (what the macOS app consumes)")
 	fmt.Fprintln(os.Stderr, "              --window widens the sparkline series off the dish's ring, 60–900 s")
 }
