@@ -14,9 +14,8 @@ import (
 // runClients implements `sl clients`: who the Starlink router can see, and what
 // its per-client counters say.
 //
-// CLI only. The bundled helper does not dispatch this, so its "talks to the dish
-// and nothing else" claim (docs/macos-ui.md, Info.plist) stays true until the app
-// has a surface for this and that wording has been changed on purpose.
+// A one-shot read of the router's current counters. The app's Devices section adds
+// them up across reconnects instead; see devices.go.
 func runClients(ctx context.Context) error {
 	addr := envOr("STARLINK_ROUTER", dish.DefaultRouterAddr)
 	c, err := dish.New(ctx, addr)

@@ -15,8 +15,9 @@
     back only what it wrote. That is exactly what CA92.1 covers.
 
   - No tracking, no tracking domains, no collected data types. The dashboard
-    never leaves the machine: the app talks to the dish on the local network and
-    to nothing else. The Nominatim reverse geocoder that would have made this
+    never leaves the machine: the app talks to the dish and the Starlink router
+    on the local network and to nothing else. The router's list of connected
+    devices, with their names and addresses, stays in this app's own files. The Nominatim reverse geocoder that would have made this
     untrue is compiled out of the bundled helper (see features_apphelper.go),
     and buildDashboard carries no coordinates at all.
 

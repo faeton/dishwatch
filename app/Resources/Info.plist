@@ -70,12 +70,12 @@
 
 	     The second sentence names the one exception and its trigger. The
 	     exit-address check is the only thing in the app that contacts anyone
-	     but the dish, and it happens on a button press and on nothing else —
+	     but the dish and its router, and it happens on a button press and on nothing else —
 	     no timer, no panel-open trigger, no setting that adds one. Stating
 	     the trigger rather than a default keeps the string true whatever the
 	     user has switched on, which a default-dependent claim would not. -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>DishWatch reads status directly from your Starlink dish at 192.168.100.1 on your local network. It contacts no other server unless you press Check to see where your traffic exits.</string>
+	<string>DishWatch reads status directly from your Starlink dish at 192.168.100.1, and the list of connected devices from your Starlink router at 192.168.1.1, on your local network. It contacts no other server unless you press Check to see where your traffic exits.</string>
 	<!-- The dish speaks gRPC over plain TCP and advertises no Bonjour service,
 	     so no NSBonjourServices key. Recheck this if the TCC spike (roadmap
 	     Phase 2) shows the prompt never appears without one. -->

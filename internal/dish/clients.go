@@ -49,6 +49,7 @@ type WifiClient struct {
 	IPAddress      string        `json:"ipAddress"`
 	Iface          string        `json:"iface"`
 	Role           string        `json:"role"`
+	ClientID       uint32        `json:"clientId"`
 	SignalStrength float64       `json:"signalStrength"`
 	RxStats        WifiLinkStats `json:"rxStats"`
 	TxStats        WifiLinkStats `json:"txStats"`

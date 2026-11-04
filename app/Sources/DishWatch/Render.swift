@@ -79,6 +79,25 @@ enum Render {
         snap(ConnectedPopover(d: long, showSettings: .constant(false), build: devBuild).environmentObject(store)
                 .frame(width: 392).background(DW.panel()).environment(\.colorScheme, .dark),
              dir, "connected-long")
+        // The Devices section open: bar, an away row, a wired row with rough figures
+        // and the longest footnote. Then the one-row case a second router produces,
+        // which has no bar and is the layout most likely to look unfinished.
+        store.seed(devices: .sample)
+        snap(ConnectedPopover(d: store.data, showSettings: .constant(false), build: releaseBuild,
+                              startDevicesExpanded: true).environmentObject(store)
+                .frame(width: 392).background(DW.panel()).environment(\.colorScheme, .dark),
+             dir, "devices-open")
+        snap(ConnectedPopover(d: store.data, showSettings: .constant(false), build: releaseBuild).environmentObject(store)
+                .frame(width: 392).background(DW.panel()).environment(\.colorScheme, .dark),
+             dir, "devices-closed")
+        var oneRow = DeviceReport.sample
+        oneRow.devices = [oneRow.devices[1]]
+        store.seed(devices: oneRow)
+        snap(ConnectedPopover(d: store.data, showSettings: .constant(false), build: releaseBuild,
+                              startDevicesExpanded: true).environmentObject(store)
+                .frame(width: 392).background(DW.panel()).environment(\.colorScheme, .dark),
+             dir, "devices-one-row")
+        store.seed(devices: nil)
         // And at its *emptiest* identity: `"?"` is what DishData defaults to and
         // what an offline snapshot carries, so the chip and the backdrop both
         // draw nothing. The case exists because "draws nothing" is not the same

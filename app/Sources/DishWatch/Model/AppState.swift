@@ -130,10 +130,11 @@ final class AppState: ObservableObject {
         self.colorThroughput = defaults.object(forKey: "colorThroughput") as? Bool ?? false
         self.simulateBattery = false
         restartPolling()
+        startDevicePolling()
         pinnedController.setVisible(pinnedWidget)
     }
 
-    deinit { pollTask?.cancel(); egressTask?.cancel() }
+    deinit { pollTask?.cancel(); egressTask?.cancel(); devicesTask?.cancel() }
 
     // MARK: - menu-bar settings
 
@@ -531,6 +532,36 @@ final class AppState: ObservableObject {
     /// For the headless render path only — see `seed`. Poses a reading the
     /// harness could not otherwise reach without a network.
     func seed(egress: EgressState) { self.egress = egress }
+
+    // MARK: - devices
+
+    /// Who is on the Starlink router. nil hides the section.
+    ///
+    /// Its own slow loop, not part of `refresh`: a separate source with a separate
+    /// cadence, and a missing router is a normal state that says nothing about the
+    /// dish. Failures are therefore silent here. A helper in trouble already shows
+    /// through the dish poll.
+    @Published private(set) var devices: DeviceReport?
+    private var devicesTask: Task<Void, Never>?
+    private static let devicesInterval: Duration = .seconds(15)
+    /// The first request only starts the helper's watcher, so its answer is empty.
+    private static let devicesFirstRetry: Duration = .seconds(3)
+
+    func seed(devices: DeviceReport?) { self.devices = devices }
+
+    private func startDevicePolling() {
+        guard let h = provider as? HelperProvider else { return }
+        devicesTask = Task { [weak self] in
+            var delay = Self.devicesFirstRetry
+            while !Task.isCancelled {
+                let report = try? await h.devices()
+                guard let self else { return }
+                self.devices = report
+                try? await Task.sleep(for: delay)
+                delay = Self.devicesInterval
+            }
+        }
+    }
 
     /// Register/unregister the app as a macOS login item.
     ///

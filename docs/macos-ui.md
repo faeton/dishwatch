@@ -419,6 +419,49 @@ rather than the experience. Drop gets the opposite treatment — its one-second
 maximum is almost always 100% during any brief outage, which is true and
 useless — so the mean is the headline and the worst second is detail.
 
+## Devices: who is using the internet (2026-11-04)
+
+A collapsible section below Observed, listing what the Starlink router can see.
+It hides when no router answers. Measured on a Mini (`2026.10.20.mr88891`):
+
+| | Wi-Fi client | Wired client |
+|---|---|---|
+| Live speed | `rx`/`txStats.throughputMbpsLast15sAvg` | none |
+| Total | `rx`/`txStats.bytes`, restart on reconnect | `downloadMb`/`uploadMb`, rough |
+
+- **`rx` is the device's download.** It rose through the download phase of a phone
+  speed test, and `tx` through upload.
+- **Byte counters beat MB totals.** Against the dish's own history in that test
+  (about 470 MB down) the bytes read about 495 MB and `downloadMb` about 360 MB.
+  Upload was too small against other traffic to judge as firmly, but `uploadMb`
+  looked well high.
+- **`clientId` is the key.** It, the IP and the masked MAC all survived a reconnect.
+  One device has been tested. MACs are masked, so they can't be the key anyway.
+
+**Totals are ours, and say "since".** The ledger (`internal/state/devices.go`) adds
+each counter up, treating a drop as a restart. So totals run low, never high: a
+first reading is only a starting point, and traffic between the last read and a
+disconnect is lost, up to 15 s. Traffic while the app is closed counts if the counter
+kept running, since it is real, which is why this says "since Nov 4" and not
+"Observed": that word has a narrower meaning here.
+
+**Wired figures always carry `~`.** Their speed is an average of the MB totals over
+up to five minutes, and shows nothing for the first two.
+
+**The worker is separate from the dish poll.** Different address, cadence and
+failure mode, so it has its own goroutine and connection, and the helper's `clients`
+op only hands over the latest result. A stalled router can't delay the 1 Hz poll or
+make a working dish read Offline. With no router it backs off to one try per five
+minutes.
+
+**Short names get a MAC.** At eight characters or fewer, a row adds the unmasked part
+of its MAC (`iPhone 22:fd:ac`), since generic names can repeat. iPhones normally
+report a private address here, so it matches their Wi-Fi settings, not the hardware
+address.
+
+**Not done:** renaming a device, so an unnamed wired row shows its IP; per-device
+totals from a second router (GL.iNet has an authenticated API, untested).
+
 ## Exact strings
 
 | Location | String |
@@ -516,8 +559,8 @@ nested object and a `DashboardSchemaVersion` bump, and it does not belong: it
 comes from a different source, on a different cadence (minutes, not the tick),
 with a different failure mode. Folding it in would mean a third party's outage
 riding along inside every dish snapshot, and would make the helper — a pure dish
-reader that talks to `192.168.100.1` and nothing else — the thing that reaches
-the public internet. It lives in `Model/Egress.swift`, fetched by the app, so
+reader that talks to your Starlink equipment and nothing else — the thing that
+reaches the public internet. It lives in `Model/Egress.swift`, fetched by the app, so
 the whole third-party surface of this bundle is one file you can read in a
 minute. That is what a privacy claim in `Info.plist` has to be checkable
 against.

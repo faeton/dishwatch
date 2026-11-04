@@ -12,6 +12,7 @@ struct ConnectedPopover: View {
     var build: BuildInfo = .main
     @EnvironmentObject var store: AppState
     @State private var detailExpanded: Bool
+    @State private var devicesExpanded: Bool
     @State private var confirmReboot = false
     /// Non-nil only while a drag is on one of the sparklines.
     @State private var scrub: Scrub?
@@ -25,12 +26,13 @@ struct ConnectedPopover: View {
     /// is a separate view.
     init(d: DishData, showSettings: Binding<Bool>,
          showBankSetup: Binding<Bool> = .constant(false), build: BuildInfo = .main,
-         startExpanded: Bool = false) {
+         startExpanded: Bool = false, startDevicesExpanded: Bool = false) {
         self.d = d
         self._showSettings = showSettings
         self._showBankSetup = showBankSetup
         self.build = build
         self._detailExpanded = State(initialValue: startExpanded)
+        self._devicesExpanded = State(initialValue: startDevicesExpanded)
     }
 
     var body: some View {
@@ -46,6 +48,10 @@ struct ConnectedPopover: View {
                 metricGrid.padding(.top, 14).padding(.horizontal, 16)
                 sparklines.padding(.top, 4)
                 observedFooter
+                if let report = store.devices, !report.devices.isEmpty {
+                    DevicesSection(report: report, expanded: $devicesExpanded)
+                        .padding(.horizontal, 16).padding(.top, 10)
+                }
                 detailRow.padding(.horizontal, 16).padding(.top, 6)
             }
             // Frozen numbers should look frozen. On a failed poll the previous

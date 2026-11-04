@@ -5,7 +5,7 @@ package main
 // The standalone CLI's command table.
 //
 // Split from `main` so the engine embedded in DishWatch.app can have a
-// different one — see dispatch_apphelper.go. The app drives four operations
+// different one — see dispatch_apphelper.go. The app drives six operations
 // over a pipe and needs none of these verbs, but they shipped inside the
 // bundle anyway because the helper was the whole CLI with three features
 // stubbed out. A reviewer running strings(1) on a nested Mach-O sees a

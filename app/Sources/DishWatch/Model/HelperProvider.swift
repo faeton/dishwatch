@@ -126,6 +126,7 @@ final class HelperProvider: DishProvider, @unchecked Sendable {
         let id: Int64
         let ok: Bool
         let data: DishData?
+        let devices: DeviceReport?
         let error: String?
         let warning: String?
         let elapsedMs: Int64?
@@ -219,6 +220,13 @@ final class HelperProvider: DishProvider, @unchecked Sendable {
     /// anchor set succeeds — so a retry is harmless.
     func clearAnchor() async throws {
         _ = try await request(["op": "clearAnchor"], retry: true)
+    }
+
+    /// The latest reading of who is on the Starlink router. nil means nothing to
+    /// show: no reading yet, or no router answering. Answered from memory on the
+    /// helper side, so this never waits on the router.
+    func devices() async throws -> DeviceReport? {
+        try await request(["op": "clients"], retry: true).devices
     }
 
     /// Liveness check that does not touch the dish.

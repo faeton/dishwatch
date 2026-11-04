@@ -97,8 +97,11 @@ type helperResponse struct {
 	// so a *successful* reboot raised "ok with no data", which its retry logic
 	// read as a dead pipe — killing a healthy helper and re-sending the reboot
 	// to a fresh one. Commands are acknowledged, not answered.
-	Data  *Dashboard `json:"data,omitempty"`
-	Error string     `json:"error,omitempty"`
+	Data *Dashboard `json:"data,omitempty"`
+	// Devices is the `clients` answer. Absent on an ok reply means nothing to show:
+	// no reading yet, or no Starlink router answering.
+	Devices *DeviceReport `json:"devices,omitempty"`
+	Error   string        `json:"error,omitempty"`
 	// Warning is a non-fatal problem alongside a good result — the dish
 	// answered but the accumulators could not be persisted, say. OK stays true.
 	Warning string `json:"warning,omitempty"`
@@ -129,12 +132,16 @@ type helper struct {
 	addr string
 	c    *dish.Client
 	out  *json.Encoder
+	// devices has its own connection and lock, so the router can never hold up
+	// anything guarded by mu. See devices.go.
+	devices *deviceWatcher
 }
 
 func runHelper(ctx context.Context) error {
 	h := &helper{
-		addr: envOr("STARLINK_DISH", "192.168.100.1:9200"),
-		out:  json.NewEncoder(os.Stdout),
+		addr:    envOr("STARLINK_DISH", "192.168.100.1:9200"),
+		out:     json.NewEncoder(os.Stdout),
+		devices: newDeviceWatcher(envOr("STARLINK_ROUTER", dish.DefaultRouterAddr)),
 	}
 	h.out.SetEscapeHTML(false)
 
@@ -265,6 +272,18 @@ func (h *helper) serve(parent context.Context, req helperRequest) {
 	// gives a ping. The probe would have killed the helper for being alive.
 	if req.Op == "ping" {
 		resp.OK = true
+		resp.ElapsedMs = time.Since(start).Milliseconds()
+		h.reply(resp)
+		return
+	}
+
+	// `clients` also answers before the mutex. It only hands over the watcher's
+	// latest result, so it is no slower than ping and waits on no dish call. No
+	// protocol bump, for the reason clearAnchor gives below: an older helper answers
+	// "unknown op" rather than something wrong.
+	if req.Op == "clients" {
+		resp.OK = true
+		resp.Devices = h.devices.report(parent)
 		resp.ElapsedMs = time.Since(start).Milliseconds()
 		h.reply(resp)
 		return
