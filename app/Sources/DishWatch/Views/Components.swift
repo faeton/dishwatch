@@ -446,14 +446,14 @@ struct SignalGauge: View {
                 Text("\(score)")
                     .font(.system(size: size * 0.31, weight: .bold)).monospacedDigit()
                     .foregroundStyle(DW.text)
-                Text("SIGNAL")
+                Text("LINK")
                     .font(.system(size: size * 0.11, weight: .semibold)).tracking(1.4)
                     .foregroundStyle(DW.textA(0.45))
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Signal")
+        .accessibilityLabel("Link health")
         .accessibilityValue("\(score) out of 100")
     }
 }
@@ -494,8 +494,12 @@ struct SignalBars: View {
     /// cache has to key on what is *drawn*: the bar count is the only thing the
     /// score affects here, and any key coarser or finer than it is wrong in one
     /// direction or the other.
+    ///
+    /// Zero lit bars is reserved for a score of 0, which means no internet, so
+    /// any score above that lights at least one.
     static func litBars(fraction: Double, bars: Int = 4) -> Int {
-        Int((Double(bars) * fraction).rounded())
+        guard fraction > 0 else { return 0 }
+        return max(1, Int((Double(bars) * fraction).rounded()))
     }
 
     var body: some View {

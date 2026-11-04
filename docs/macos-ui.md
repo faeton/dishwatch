@@ -608,7 +608,7 @@ number available was ping.
 | Setting | Values |
 |---|---|
 | Glyph | Signal bars · Dish arc · Auto (battery on bank, else signal) · No glyph |
-| Readout | any subset of: Ping graph, Ping, Download, Upload, Signal score, Power draw, Battery % |
+| Readout | any subset of: Ping graph, Ping, Download, Upload, Link health, Power draw, Battery % |
 
 Rules that are load-bearing rather than cosmetic:
 
@@ -650,7 +650,7 @@ its own numbers have to carry it.
 
 | State | Bar shows |
 |---|---|
-| Ping / Download / Upload / Signal / Power | `—`, `↓—`, `↑—` — the arrows stay so the bar keeps its shape and the dashes keep their identity |
+| Ping / Download / Upload / Link health / Power | `—`, `↓—`, `↑—` — the arrows stay so the bar keeps its shape and the dashes keep their identity |
 | Ping graph | a dashed midline — blank reads as a rendering fault, the last trace reads as a live link |
 | Signal bars / dish arc glyph | drawn at zero |
 | Energy, Battery % | **unchanged** — a running total does not become false when the dish stops answering, it stops growing. Energy is watt-hours already measured; the bank percentage comes from the CLI's own anchor |
@@ -694,7 +694,7 @@ redecorates a menu bar the user had already configured.
 | Stored | Becomes |
 |---|---|
 | `iconMode = Data readout` | glyph `No glyph` + readout `[Ping]` |
-| `showValue = true` | readout `[Signal score]`, glyph unchanged |
+| `showValue = true` | readout `[Link health]`, glyph unchanged |
 | `showValue = false` | readout `[]`, glyph unchanged |
 | *either* legacy key, no `menuBarFields` | migrate as above, then **persist** |
 | neither legacy key | glyph `Signal bars` + readout `[Ping, Download, Upload, Battery %]`, then **persist** |

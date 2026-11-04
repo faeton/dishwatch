@@ -403,7 +403,7 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 	upBarPct := int(s.UplinkThroughputBps / 4e7 * 100)   // vs nominal 40 Mbps
 	pingBarPct := int(math.Min(s.PopPingLatencyMs, 100))
 
-	// Signal score — since dB SNR is hidden, synthesize from ping/drop/obs.
+	// Signal score — since dB SNR is hidden, synthesize from drop/obs/SNR flags.
 	sigScore := signalScore(s)
 
 	pingColor := ui.OK
@@ -488,10 +488,10 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 	Lcol = append(Lcol, "")
 	Rcol = append(Rcol, "")
 
-	Lcol = append(Lcol, sec("◆", "Signal"))
+	Lcol = append(Lcol, sec("◆", "Health"))
 	Rcol = append(Rcol, sec("◎", "Aim"))
 
-	Lcol = append(Lcol, fmt.Sprintf("%sSignal  %s %s  %s%d/100%s  %s%s%s",
+	Lcol = append(Lcol, fmt.Sprintf("%sHealth  %s %s  %s%d/100%s  %s%s%s",
 		ui.Lbl, ui.Rst, ui.Bar(sigScore, L.BarW, sigColor), sigColor, sigScore, ui.Rst, ui.Dim, flag, ui.Rst))
 	Rcol = append(Rcol, fmt.Sprintf("%sAzim    %s %s%.1f°%s  %swant %.0f°%s",
 		ui.Lbl, ui.Rst, ui.Val, s.BoresightAzimuthDeg, ui.Rst,
@@ -759,25 +759,33 @@ var renderBank = func(w io.Writer, L ui.Layout, pv persisted, avgW float64) {}
 
 // ----- helpers -----
 
+// dropPenalty is how many points of score each percent of packet loss costs: 5%
+// reads 70 (amber), 10% reads 40 (red), and about 17% or more bottoms out at 1.
+const dropPenalty = 6
+
+// signalScore synthesises 0–100 from what the dish reports about the link
+// itself: drop rate, obstruction and the two SNR flags. Ping is deliberately
+// not an input. It has its own readout and varies a lot by location, so counting
+// it painted a clean link red: 90 ms with no drops read 39.
+//
+// Drops are weighted by dropPenalty because they are what a person feels: taken
+// linearly, 5% loss read 95 and stayed cyan while calls were breaking up.
+//
+// 0 is reserved for no internet: the dish is not connected, or every ping was
+// lost. Any working connection scores at least 1, however bad it is.
 func signalScore(s *dish.Status) int {
-	p := s.PopPingLatencyMs
 	d := s.PopPingDropRate
+	if derivedState(s) != "CONNECTED" || d >= 1 {
+		return 0
+	}
 	o := s.ObstructionStats.FractionObstructed
-	ps := (150 - p) / 150
-	ps = clampF(ps, 0, 1)
-	ds := clampF(1-d, 0, 1)
+	ds := clampF(1-dropPenalty*d, 0, 1)
 	os := clampF(1-o, 0, 1)
-	score := 100 * ps * ds * os
+	score := 100 * ds * os
 	if !s.IsSnrAboveNoiseFloor || s.IsSnrPersistentlyLow {
 		score *= 0.5
 	}
-	if score < 0 {
-		score = 0
-	}
-	if score > 100 {
-		score = 100
-	}
-	return int(math.Round(score))
+	return int(clampF(math.Round(score), 1, 100))
 }
 
 // serviceStatus turns a disablement code into a phrase and a colour.

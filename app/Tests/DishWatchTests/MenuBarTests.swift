@@ -342,17 +342,24 @@ final class MenuBarTests: XCTestCase {
     /// the glyph changes, the key does not, and the stale image is served
     /// forever. These pin the two quantities that shipped mismatched.
 
-    /// `SignalBars` lights a bar at fractions .125/.375/.625/.875 — scores 12.5,
-    /// 37.5, 62.5, 87.5. None is a multiple of 5, so the old `score / 5` bucket
-    /// straddled every one of them: 12 and 13 shared a bucket and drew a
-    /// different number of bars.
+    /// `SignalBars` lights its second, third and fourth bars at fractions
+    /// .375/.625/.875 — scores 37.5, 62.5, 87.5. None is a multiple of 5, so the
+    /// old `score / 5` bucket straddled every one of them: 37 and 38 shared a
+    /// bucket and drew a different number of bars.
     func testSignalKeyTracksTheBarsActuallyDrawn() {
-        XCTAssertNotEqual(SignalBars.litBars(fraction: 0.12), SignalBars.litBars(fraction: 0.13),
-                          "12 and 13 light a different number of bars and must key differently")
-        XCTAssertEqual(12 / 5, 13 / 5, "…which the retired bucket could not express")
+        XCTAssertNotEqual(SignalBars.litBars(fraction: 0.37), SignalBars.litBars(fraction: 0.38),
+                          "37 and 38 light a different number of bars and must key differently")
+        XCTAssertEqual(37 / 5, 38 / 5, "…which the retired bucket could not express")
 
         // Within one lit-bar step the key may legitimately hold still.
         XCTAssertEqual(SignalBars.litBars(fraction: 0.20), SignalBars.litBars(fraction: 0.30))
+    }
+
+    /// Zero bars means no internet, so only a score of 0 may draw them.
+    func testOnlyAZeroScoreLightsNoBars() {
+        XCTAssertEqual(SignalBars.litBars(fraction: 0), 0)
+        XCTAssertEqual(SignalBars.litBars(fraction: 0.01), 1)
+        XCTAssertEqual(SignalBars.litBars(fraction: 1), 4)
     }
 
     /// The one that matters: drive the real cache and check it does not serve a
@@ -370,16 +377,16 @@ final class MenuBarTests: XCTestCase {
             return MenuBarLabel.cachedRender(store: s, darkBar: true).tiffRepresentation
         }
 
-        // 12 → 13 lights a bar. The retired `score / 5` bucket put both in
-        // bucket 2, so the second call returned the first call's image.
-        let a = await bar(signal: 12)
-        let b = await bar(signal: 13)
+        // 37 → 38 lights a bar. The retired `score / 5` bucket put both in
+        // bucket 7, so the second call returned the first call's image.
+        let a = await bar(signal: 37)
+        let b = await bar(signal: 38)
         XCTAssertNotNil(a)
         XCTAssertNotEqual(a, b, "a score that lights another bar must invalidate the cached image")
 
         // And it still caches: an unchanged input must not re-rasterise into a
         // different image.
-        let again = await bar(signal: 13)
+        let again = await bar(signal: 38)
         XCTAssertEqual(again, b)
     }
 

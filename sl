@@ -718,29 +718,32 @@ dash() {
   L+=("")
   R_+=("")
 
-  L+=("${C_HDR}◆ Signal$(printf ' ')$(hr 32)${R}")
+  L+=("${C_HDR}◆ Health$(printf ' ')$(hr 32)${R}")
   R_+=("${C_HDR}◎ Aim$(printf ' ')$(hr 35)${R}")
 
   # Dish firmware no longer exposes dB SNR. Synthesize a 0–100 Signal score
-  # from the metrics the dish DOES expose: ping, drop rate, obstruction.
-  # score = 100 * ping_score * (1 - drop) * (1 - obstruction)   (all clamped)
+  # from the metrics the dish DOES expose: drop rate, obstruction, SNR flags.
+  # score = 100 * (1 - 6*drop) * (1 - obstruction)   (all clamped), halved on bad SNR
+  # Ping is not an input: it has its own readout and varies a lot by location.
+  # 0 means no internet (not connected, or every ping lost); otherwise at least 1.
   local SIG_SCORE
+  local SIG_MULT=1
+  [[ "$SNR_OK" != "true" || "$SNR_LOW" == "true" ]] && SIG_MULT=0.5
   SIG_SCORE=$(awk "BEGIN{
-    p=$PING; d=$DROP; o=$OBS_FRAC;
-    ps = (150-p)/150; if(ps<0)ps=0; if(ps>1)ps=1;
-    ds = 1-d; if(ds<0)ds=0;
+    d=$DROP; o=$OBS_FRAC;
+    if(\"$STATE\" != \"CONNECTED\" || d>=1){ print 0; exit }
+    ds = 1-6*d; if(ds<0)ds=0;
     os = 1-o; if(os<0)os=0;
-    s = 100*ps*ds*os;
-    if(s<0)s=0; if(s>100)s=100;
-    printf \"%.0f\", s
+    s = 100*ds*os*$SIG_MULT;
+    r = int(s+0.5); if(r<1)r=1; if(r>100)r=100;
+    printf \"%d\", r
   }")
-  [[ "$SNR_OK" != "true" || "$SNR_LOW" == "true" ]] && SIG_SCORE=$(awk "BEGIN{s=$SIG_SCORE*0.5; printf \"%.0f\",s}")
   local sig_col=$C_ERR
   (( SIG_SCORE >= 50 )) && sig_col=$C_WARN
   (( SIG_SCORE >= 75 )) && sig_col=$C_OK
   local flag_str="noise ✓"; [[ "$SNR_LOW" == "true" ]] && flag_str="low ✗"
   [[ "$SNR_OK" != "true" ]] && flag_str="weak ✗"
-  L+=("${C_LBL}Signal  ${R} $(bar $SIG_SCORE 14 "$sig_col")  ${sig_col}${SIG_SCORE}/100${R}  ${C_DIM}${flag_str}${R}")
+  L+=("${C_LBL}Health  ${R} $(bar $SIG_SCORE 14 "$sig_col")  ${sig_col}${SIG_SCORE}/100${R}  ${C_DIM}${flag_str}${R}")
   R_+=("${C_LBL}Azim    ${R} ${C_VAL}$(awk "BEGIN{printf \"%.1f\",$AZ}")°${R}  ${C_DIM}want $(awk "BEGIN{printf \"%.0f\",$AZ_WANT}")°${R}")
 
   L+=("${C_LBL}Obstr   ${R} $(bar $obs_pct_i 14)  ${C_VAL}${obs_pct}%${R}")

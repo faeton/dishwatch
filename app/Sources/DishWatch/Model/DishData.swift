@@ -865,7 +865,7 @@ enum MenuBarField: String, CaseIterable, Identifiable, Codable {
         case .ping:      return "Ping"
         case .down:      return "Download"
         case .up:        return "Upload"
-        case .signal:    return "Signal score"
+        case .signal:    return "Link health"
         case .power:     return "Power draw"
         case .energy:    return "Energy measured"
         case .battery:   return "Battery %"

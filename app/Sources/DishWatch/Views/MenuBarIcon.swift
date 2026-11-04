@@ -56,11 +56,11 @@ struct MenuBarLabel: View {
             return "DishWatch — no dish found at \(d.dishAddr)"
         case .stale:
             let age = store.lastGoodAgoText.map { " (\($0))" } ?? ""
-            return "DishWatch — not responding. Last reading\(age): \(Int(d.pingMs)) ms · sig \(d.signalScore)"
+            return "DishWatch — not responding. Last reading\(age): \(Int(d.pingMs)) ms · link \(d.signalScore)"
         case .live:
             // Carries every headline number regardless of which ones the user
             // put in the bar — the tooltip is where the ones they left out live.
-            return "\(d.stateLabel) · \(Int(d.pingMs)) ms · \(Int(d.downMbps))↓ \(Int(d.upMbps))↑ Mbps · sig \(d.signalScore)"
+            return "\(d.stateLabel) · \(Int(d.pingMs)) ms · \(Int(d.downMbps))↓ \(Int(d.upMbps))↑ Mbps · link \(d.signalScore)"
         }
     }
 

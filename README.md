@@ -1,7 +1,7 @@
 # dishwatch
 
 Turns your Starlink dish's local gRPC API into a live terminal dashboard —
-connection, signal, aim, GPS, power draw, and sparklines for ping, drop,
+connection, link health, aim, GPS, power draw, and sparklines for ping, drop,
 throughput, and watts over the dish's own history ring (60 s by default, up to
 15 min). Logs reboots and dropouts so you can tell after the fact whether the
 dish rebooted or your Wi-Fi died.
@@ -104,9 +104,11 @@ comes back.
 ## What's shown on the dashboard
 
 - **Connection**: state, ready flags, live ping + drop, active alerts, bandwidth limits
-- **Signal**: 0–100 score synthesised from ping/drop/obstruction (Mini firmware
-  doesn't expose numeric SNR; only a `isSnrAboveNoiseFloor` boolean), obstruction
-  percentage, valid time, blocked time
+- **Link health**: 0–100 score synthesised from drop rate, obstruction and the SNR
+  flags, with drops weighted heaviest (Mini firmware doesn't expose numeric SNR;
+  only booleans like `isSnrAboveNoiseFloor`), obstruction percentage, valid time,
+  blocked time. Ping is shown separately and doesn't affect the score. 0 means no
+  internet; any working connection scores at least 1
 - **Aim**: azimuth / elevation / tilt, attitude estimator state, and the angles the
   dish *wants* (for placement)
 - **Location**: GPS lock, sat count, reverse-geocoded town/region via OpenStreetMap
@@ -171,7 +173,7 @@ These are genuine dish/firmware limitations, not missing features:
   `sl speed` runs a Mac-side `networkQuality` instead, which measures the same
   thing from your end.
 - **Numeric SNR in dB** — not exposed on Mini firmware. The dashboard synthesises
-  a 0–100 Signal score from ping, drop, and obstruction.
+  a 0–100 Link health score from drop rate, obstruction, and the SNR flags.
 - **Temperature / voltage / current** — not exposed on Mini. Only `powerIn` (W)
   in the history ring.
 - **Stow / unstow** — the Mini has no actuators (`HAS_ACTUATORS_NO`), so there's
