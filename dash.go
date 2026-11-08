@@ -151,7 +151,38 @@ func snapshotAndLogLocked(s *dish.Status, h *dish.History) error {
 	// error is what lets a caller say so.
 	saveErr := state.Save(cur)
 	_, statsErr := integrateStats(s, h, now)
-	return errors.Join(saveErr, statsErr)
+	bootErr := observeBoot(s, now)
+	return errors.Join(saveErr, statsErr, bootErr)
+}
+
+// observeBoot advances boot.json — when this boot began and why — on every
+// successful status read, independent of whether history came back. Events are
+// written only once the file is saved, so a failed save cannot log the same
+// firmware change twice.
+func observeBoot(s *dish.Status, now int64) error {
+	prev, _ := state.LoadBoot()
+	req := state.LoadRebootRequest()
+	next, events := state.AdvanceBoot(prev, state.BootObservation{
+		DeviceID:    deviceID(s),
+		Boots:       int(s.DeviceInfo.Bootcount),
+		UptimeS:     s.DeviceState.UptimeS,
+		Software:    s.DeviceInfo.SoftwareVersion,
+		Alerts:      joinActiveAlerts(s.Alerts),
+		Now:         now,
+		RequestedTs: req,
+	})
+	if err := state.SaveBoot(&next); err != nil {
+		return err
+	}
+	for _, e := range events {
+		_ = state.LogEvent(e.Tag, e.Msg)
+	}
+	// One request explains at most one boot: drop it once a boot that began
+	// after it has been seen, or once it is too old to explain any.
+	if state.RequestAnswered(req, next, now) {
+		state.ClearRebootRequest(req)
+	}
+	return nil
 }
 
 // integrateEnergy advances the Wh accumulator based on the powerIn ring in
@@ -551,8 +582,8 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 		ui.Lbl, ui.Rst, ui.Val, s.EthSpeedMbps, ui.Rst))
 	Rcol = append(Rcol, fmt.Sprintf("%sService %s %s%s%s",
 		ui.Lbl, ui.Rst, svcColor, svcStr, ui.Rst))
-	Rcol = append(Rcol, fmt.Sprintf("%sFirmware%s %supdate %s%s",
-		ui.Lbl, ui.Rst, ui.Val, dashIf(s.SoftwareUpdateState), ui.Rst))
+	Rcol = append(Rcol, fmt.Sprintf("%sFirmware%s %s%s%s",
+		ui.Lbl, ui.Rst, ui.Val, firmwareCell(s), ui.Rst))
 
 	// Render
 	if L.TwoColumn {
@@ -582,7 +613,7 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 
 	// Sparklines
 	if h != nil {
-		renderSparklines(w, h, L)
+		renderSparklines(w, s, h, L)
 	}
 
 	fmt.Fprintf(w, "\n%s  %s · %s%s\n",
@@ -590,7 +621,7 @@ func renderDash(w io.Writer, s *dish.Status, h *dish.History, loc *dish.Location
 		time.Now().Format("15:04:05"), ui.Rst)
 }
 
-func renderSparklines(w io.Writer, h *dish.History, L ui.Layout) {
+func renderSparklines(w io.Writer, s *dish.Status, h *dish.History, L ui.Layout) {
 	pings := h.LastN(h.PopPingLatencyMs, L.SparkW)
 	drops := h.LastN(h.PopPingDropRate, L.SparkW)
 	dn := h.LastN(h.DownlinkThroughputBps, L.SparkW)
@@ -635,7 +666,12 @@ func renderSparklines(w io.Writer, h *dish.History, L ui.Layout) {
 	}
 	pv := loadPersisted()
 	renderEnergy(w, L, pv)
-	renderObserved(w, L, pv.stats)
+	// Only a context about the boot on screen; see BootContext.Describes.
+	boot := pv.boot
+	if !boot.Describes(deviceID(s), int(s.DeviceInfo.Bootcount), s.DeviceState.UptimeS, time.Now().Unix()) {
+		boot = nil
+	}
+	renderObserved(w, L, pv.stats, boot)
 }
 
 // persisted is state.json, stats.json and the power-bank anchor read as one
@@ -652,6 +688,7 @@ type persisted struct {
 	snap   *state.Snapshot
 	stats  *state.Stats
 	anchor *Anchor
+	boot   *state.BootContext
 }
 
 func loadPersisted() persisted {
@@ -660,14 +697,15 @@ func loadPersisted() persisted {
 	snap, _ := state.Load()
 	st, _ := state.LoadStats()
 	a, _ := loadAnchor()
-	return persisted{snap: snap, stats: st, anchor: a}
+	b, _ := state.LoadBoot()
+	return persisted{snap: snap, stats: st, anchor: a, boot: b}
 }
 
 // renderObserved writes the long-window section fed by stats.json. Every figure
 // here covers *observed* samples within the current dish boot — time the CLI
 // was not running contributes nothing and is never estimated. The header says
 // so, which is why no per-line qualifier is needed.
-func renderObserved(w io.Writer, L ui.Layout, st *state.Stats) {
+func renderObserved(w io.Writer, L ui.Layout, st *state.Stats, boot *state.BootContext) {
 	if !st.Ready() {
 		return // too few samples to call these statistics
 	}
@@ -686,6 +724,13 @@ func renderObserved(w io.Writer, L ui.Layout, st *state.Stats) {
 		pad = 0
 	}
 	fmt.Fprintf(w, "\n%s%s %s%s\n", ui.Hdr, hdr, ui.HR(pad), ui.Rst)
+
+	// Why this boot began, when we can say. Its own line rather than a longer
+	// header: the header already carries the coverage qualifier and is the
+	// first thing to overflow a narrow terminal.
+	if boot != nil && boot.Boots == st.Boots {
+		fmt.Fprintf(w, "  %sBoot   %s%s%s%s\n", ui.Lbl, ui.Rst, ui.Dim, bootText(boot, time.Now()), ui.Rst)
+	}
 
 	// Latency is averaged over seconds where a packet actually returned; loss is
 	// reported as clean-second share plus outage events, because on a moving

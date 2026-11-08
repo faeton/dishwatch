@@ -492,6 +492,7 @@ totals from a second router (GL.iNet has an authenticated API, untested).
 | Detail row, aim explanation | `Where the dish is pointing its beam, not where it is. Azimuth is the compass bearing and elevation is the angle above the horizon; neither is a coordinate — the dish reports only that GPS has a fix, never the position itself.` |
 | Session footer | `Observed %@ · ping %d · %d%% clean · peak ↓%d ↑%d · %.1f W` |
 | Session footer, second line when outages > 0 | `%d outages · %@ dark · longest %@` |
+| Session footer, boot line (CLI `Boot` row, app `Boot %@`) | `≈%@` (`HH:mm` today, `MMM d HH:mm` earlier), then one of ` · firmware update %@ → %@`, ` · firmware update %@ (rebuild)`, ` · likely firmware update (one was pending)`, ` · restart requested via DishWatch` — or nothing when the cause is unknown. Hidden when `bootTs` is 0 |
 | Footer, cold start (< 2 min observed) | *hide the row entirely — never show zeros as statistics* |
 | Tooltip on the footer | `Covers seconds the dish recorded and DishWatch retrieved, including up to 15 min of catch-up after a gap. Longer gaps are excluded entirely.` |
 
@@ -573,6 +574,9 @@ against.
 | `countryCode` | ISO 3166-1 alpha-2 from `deviceInfo.countryCode`, passed through unaltered. `""` whenever the dish did not say — firmware that omits it, and every offline snapshot — and the panel draws nothing rather than filling the gap from coordinates it never asks for |
 | `metered` | `true` when the dish reports `treatAsMetered`. The wire omits the field when false, so `false` also means "firmware too old to say" — the panel may state that a link **is** capped, never that one is not. The dish never reports how much allowance remains, so no view may imply a budget |
 | `serviceDisable` | why service stopped, normalized off `UtDisablementCode` — `inOcean`, `roamRestricted`, `dataOverage`, `movingTooFast`, `noAccount`, … or `""`. Present exactly when `state` is `Disabled`; it says the thing `state` cannot, since a dish blocked over open ocean and one blocked for an unpaid bill read identically without it. An unrecognized code maps to `""`: the outage still shows, only its reason goes unstated |
+| `bootTs` | unix seconds the current boot began, estimated as poll time − uptime; 0 when unknown. From `boot.json`, emitted only when it describes the boot the dish is in now |
+| `bootCause` | why that boot began, inferred because the dish never says: `firmware` (version changed across exactly one boot), `requested` (sl or the app sent a reboot ≤5 min before), `likelyFirmware` (`installPending` was set when it went down, version unchanged), or `""`. Several boots inside one gap, a first run and a different dish all read `""` — the evidence explains *a* boot, not this one |
+| `bootFromFirmware` | the version before the update, only with `bootCause` `firmware`. Lenient and outside the `ObservedStats` block, so an older helper costs only the boot line |
 | `obsSeconds` | samples actually integrated this boot |
 | `obsCoverage` | `obsSeconds ÷ uptime`, 0..1 |
 | `sessPingAvg` | ms, seconds with a returned packet only |

@@ -1251,7 +1251,12 @@ case "$cmd" in
     ;;
   location) safe_call '{"get_location":{}}' ;;
   map)      safe_call '{"dish_get_obstruction_map":{}}' | jq '.dishGetObstructionMap | {numRows, numCols, snrCells: (.snr|length)}' ;;
-  reboot)   safe_call '{"reboot":{}}' ;;
+  reboot)
+    # Same marker the Go reboot paths write (state.MarkRebootRequested), so
+    # the next Go poll can say the boot was requested. Before the call: a dish
+    # that accepts a reboot usually drops the connection before replying.
+    _sl_write_atomic "$SL_CACHE/reboot-request.json" "{\"ts\":$(date +%s)}" || true
+    safe_call '{"reboot":{}}' ;;
   raw)      safe_call "${2:-{\"get_status\":{}\}}" | jq . ;;
   pb)
     pct="${2:-}"

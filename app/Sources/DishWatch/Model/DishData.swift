@@ -279,6 +279,13 @@ struct DishData: Decodable, Sendable, Equatable {
     /// Decoded as one block — see `ObservedStats`.
     var observed: ObservedStats? = nil
 
+    /// When this dish boot began (unix seconds, poll time − uptime) and why.
+    /// Decoded leniently and outside `ObservedStats`, so a helper too old to
+    /// send them costs only this line, never the footer. 0 / "" = unknown.
+    var bootTs: Int64 = 0
+    var bootCause: String = ""
+    var bootFromFirmware: String = ""
+
     // ---- power-bank mode ----
     // Off unless the CLI has an anchor set (`sl pb`). With pb disabled the dish
     // is treated as on mains and no battery UI appears.
@@ -723,6 +730,7 @@ extension DishData {
         case seriesSeconds
         case dishAddr, onBattery, bankAnchored, bankPct, bankWh, bankWhLeft, bankSecondsLeft, anchoredAgoText
         case bankAnchorPct, bankUsedWh
+        case bootTs, bootCause, bootFromFirmware
     }
 
     init(from decoder: Decoder) throws {
@@ -812,6 +820,9 @@ extension DishData {
         // Same decoder, not a nested container: the sess*/obs* keys are flat in
         // the payload. All-or-nothing, unlike every line above it.
         d.observed = ObservedStats.decode(from: decoder)
+        d.bootTs = s(.bootTs, d.bootTs)
+        d.bootCause = s(.bootCause, d.bootCause)
+        d.bootFromFirmware = s(.bootFromFirmware, d.bootFromFirmware)
         d.onBattery = s(.onBattery, d.onBattery)
         d.bankAnchored = s(.bankAnchored, d.bankAnchored)
         d.bankPct = s(.bankPct, d.bankPct)
@@ -822,6 +833,43 @@ extension DishData {
         d.bankUsedWh = s(.bankUsedWh, d.bankUsedWh)
         d.anchoredAgoText = s(.anchoredAgoText, d.anchoredAgoText)
         self = d
+    }
+}
+
+// MARK: - Boot line
+
+extension DishData {
+    /// The Observed block's boot line — the CLI's `bootText` (bootctx.go),
+    /// string for string; docs/macos-ui.md holds both to it. nil when the boot
+    /// time is unknown.
+    ///
+    /// The time is an estimate, hence the ≈. A boot before today carries its
+    /// date, or "02:39" would read as this morning. An unknown cause leaves the
+    /// time alone: a power cut, an unplug and a crash look the same from here.
+    func bootText(now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard bootTs > 0 else { return nil }
+        let t = Date(timeIntervalSince1970: TimeInterval(bootTs))
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = calendar.timeZone
+        f.dateFormat = calendar.isDate(t, inSameDayAs: now) ? "HH:mm" : "MMM d HH:mm"
+        let when = "≈" + f.string(from: t)
+        guard let cause = bootCauseText else { return when }
+        return when + " · " + cause
+    }
+
+    private var bootCauseText: String? {
+        switch bootCause {
+        case "firmware":
+            // `firmware` already arrives trimmed to its date (trimFirmware).
+            let from = bootFromFirmware.split(separator: ".").prefix(3).joined(separator: ".")
+            return from == firmware
+                ? "firmware update \(firmware) (rebuild)"
+                : "firmware update \(from) → \(firmware)"
+        case "likelyFirmware": return "likely firmware update (one was pending)"
+        case "requested": return "restart requested via DishWatch"
+        default: return nil
+        }
     }
 }
 

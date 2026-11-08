@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"time"
+
+	"github.com/faeton/dishwatch/internal/state"
 )
 
 // runHistory prints a small summary over the full 15-min ring buffer.
@@ -70,6 +73,8 @@ func runReboot(ctx context.Context) error {
 		return err
 	}
 	defer c.Close()
+	// Before the call, not after: see state.MarkRebootRequested.
+	_ = state.MarkRebootRequested(time.Now().Unix())
 	raw, err := c.Call(ctx, []byte(`{"reboot":{}}`))
 	if err != nil {
 		return err

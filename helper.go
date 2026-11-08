@@ -336,6 +336,8 @@ func (h *helper) serve(parent context.Context, req helperRequest) {
 		// dish acknowledges and then drops — the normal case, since it is on its
 		// way down — looks like a transport error, and the retry sends a second
 		// reboot to a dish already rebooting.
+		// So the next boot reads "restart requested" — see MarkRebootRequested.
+		_ = state.MarkRebootRequested(time.Now().Unix())
 		if err := h.callOnce(ctx, []byte(`{"reboot":{}}`)); err != nil {
 			resp.Error = err.Error()
 		} else {

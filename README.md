@@ -95,6 +95,7 @@ Alt-screen, flicker-free refresh. Every tick writes a snapshot to
 - `REBOOT` — bootcount went up, or uptime ran backwards
 - `GAP Ns — dish rebooted during gap` vs `dish stayed up (local/Wi-Fi side)`
   — so when your Wi-Fi drops and you reconnect, you can tell who was at fault
+- `FIRMWARE old → new` — the dish's software version changed (Go only)
 - `STATE`, `SERVICE`, `READY`, `ALERTS` transitions
 - `UNREACH` when the dish API doesn't answer (rate-limited)
 
@@ -226,6 +227,10 @@ you mean to unfold it.
   dilute it)
 - `~/.cache/sl/stats.json` — observed-sample accumulator behind the `Observed`
   section (Go only — bash rewrites `state.json` wholesale, so this lives apart)
+- `~/.cache/sl/boot.json` — when the current dish boot began and, where the
+  evidence supports it, why: a firmware update, a reboot requested via
+  `sl reboot` or the app, or a likely update (one was pending). Shown as the
+  `Boot` line under `Observed`. Go only, like `stats.json`
 - `~/.cache/sl/pb.json` — power-bank anchor (if set via `sl pb <pct>`)
 - `~/.cache/sl/events.log` — append-only transition log (auto-trimmed to 2000 lines)
 - `~/.cache/sl/geo_<lat>_<lon>.txt` — cached Nominatim lookups

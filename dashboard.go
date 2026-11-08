@@ -180,6 +180,15 @@ type Dashboard struct {
 	// over a separate window; the two answer different questions.
 	SessEnergyWh float64 `json:"sessEnergyWh"`
 
+	// When this dish boot began and why, from boot.json. Deliberately outside
+	// the sess*/obs* block: the app decodes that block all-or-nothing, and an
+	// older helper that lacks these keys must not hide it. BootTs 0 = unknown;
+	// BootCause "" = cause unknown (see state.Cause*). BootFromFirmware is the
+	// pre-update version, set only with BootCause "firmware".
+	BootTs           int64  `json:"bootTs"`
+	BootCause        string `json:"bootCause"`
+	BootFromFirmware string `json:"bootFromFirmware"`
+
 	DishAddr        string  `json:"dishAddr"`
 	OnBattery       bool    `json:"onBattery"`
 	BankAnchored    bool    `json:"bankAnchored"`
@@ -385,6 +394,20 @@ func buildDashboard(s *dish.Status, h *dish.History, addr string, window int) Da
 		d.SessPowerAvg = round1(st.PowerAvg())
 		d.SessPowerPeak = round1(st.PowerMax)
 		d.SessEnergyWh = round1(st.EnergyWh())
+	}
+
+	// Only for the boot the dish is in now — a context saved before a reboot
+	// it has not yet seen would explain the wrong boot.
+	// And only beside stats from that same boot: the line is drawn inside
+	// the Observed block, and a poll whose stats failed to advance (no
+	// history, a failed save) would otherwise caption the previous boot's
+	// figures with the new boot's reason. The CLI applies the same rule.
+	st, _ := state.LoadStats()
+	if b, _ := state.LoadBoot(); st != nil && b != nil && b.Boots == st.Boots &&
+		b.Describes(deviceID(s), d.Boots, s.DeviceState.UptimeS, time.Now().Unix()) {
+		d.BootTs = b.BootTs
+		d.BootCause = b.Cause
+		d.BootFromFirmware = b.FromSoftware
 	}
 
 	// Power-bank: only populated when an anchor is set (sl pb). With pb

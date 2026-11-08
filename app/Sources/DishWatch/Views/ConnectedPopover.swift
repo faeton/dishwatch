@@ -548,6 +548,13 @@ struct ConnectedPopover: View {
         if let o = d.observed {
             VStack(alignment: .leading, spacing: 5) {
                 SectionLabel(text: "Observed \(Self.dur(o.seconds))").tracking(0.8)
+                // Why this boot began. The block is scoped to one boot, and a
+                // reboot overnight otherwise leaves only a short uptime behind.
+                if let boot = d.bootText() {
+                    Text("Boot \(boot)")
+                        .font(.system(size: 11)).monospacedDigit()
+                        .foregroundStyle(DW.textA(0.45))
+                }
                 Text(observedLine(o))
                     .font(.system(size: 11.5)).monospacedDigit()
                     .foregroundStyle(DW.textA(0.7))
