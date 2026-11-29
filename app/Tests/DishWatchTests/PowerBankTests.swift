@@ -28,6 +28,14 @@ final class PowerBankTests: XCTestCase {
         XCTAssertEqual(Sheet.whText(1e20), "100000000000000000000 Wh")
     }
 
+    /// A live anchor wins; with none (dish restarted, tracking stopped) the
+    /// sheet reopens on the last capacity used, and on 100 Wh the first time.
+    func testInitialCapacity() {
+        XCTAssertEqual(Sheet.initialCapacity(live: 230, lastUsed: 74), 230)
+        XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 74), 74)
+        XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 0), 100)
+    }
+
     /// README's worked example: 7.37 Wh over an 11% drop → 67 Wh.
     func testCalibrationSolvesFromTheAnchor() {
         XCTAssertEqual(Sheet.calibratedCapacity(anchorPct: 90, usedWh: 7.37, nowPct: 79), 67)

@@ -51,7 +51,26 @@ struct BatterySetupSheet: View {
         // reading, and reopening it at 100% made Start tracking refill an empty
         // bank and Calibrate measure from the wrong end.
         _charge = State(initialValue: d.bankAnchored ? d.bankPct : 100)
-        _capacity = State(initialValue: Self.capacityRange.contains(d.bankWh) ? d.bankWh : 67)
+        _capacity = State(initialValue: Self.initialCapacity(live: d.bankWh,
+                                                             lastUsed: UserDefaults.standard.double(forKey: Self.lastCapacityKey)))
+    }
+
+    /// The capacity last sent to the engine, kept so a new anchor after a dish
+    /// restart (which drops the engine's anchor and with it `bankWh`) starts
+    /// from the user's bank rather than a preset.
+    static let lastCapacityKey = "bankCapacityWh"
+    static let defaultCapacity: Double = 100
+
+    /// The live anchor's capacity, else the last one used, else 100 Wh.
+    static func initialCapacity(live: Double, lastUsed: Double) -> Double {
+        if capacityRange.contains(live) { return live }
+        if capacityRange.contains(lastUsed) { return lastUsed }
+        return defaultCapacity
+    }
+
+    private func anchor(_ pct: Double, _ wh: Double) {
+        UserDefaults.standard.set(wh, forKey: Self.lastCapacityKey)
+        onAnchor(pct, wh)
     }
 
     var body: some View {
@@ -153,7 +172,7 @@ struct BatterySetupSheet: View {
                           ? "Back-solve capacity from the charge drop since the last anchor"
                           : "Set an anchor first, then run for ~20 minutes")
                 Button {
-                    onAnchor(charge, capacity)
+                    anchor(charge, capacity)
                     onDone()
                     dismiss()
                 } label: {
@@ -272,7 +291,7 @@ struct BatterySetupSheet: View {
         capacity = solved
         // Re-anchor at the current reading with the solved capacity, so the
         // estimate immediately reflects it.
-        onAnchor(charge, solved)
+        anchor(charge, solved)
     }
 
     private func capacityPill(_ title: String, selected: Bool, _ tap: @escaping () -> Void) -> some View {
