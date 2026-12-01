@@ -34,6 +34,29 @@ final class PowerBankTests: XCTestCase {
         XCTAssertEqual(Sheet.initialCapacity(live: 230, lastUsed: 74), 230)
         XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 74), 74)
         XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 0), 100)
+        // A stored value outside capacityRange is junk, not a capacity.
+        XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 0.5), 100)
+        XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: 200_000), 100)
+        // Same for a live one: fall back to the last good value.
+        XCTAssertEqual(Sheet.initialCapacity(live: 200_000, lastUsed: 74), 74)
+    }
+
+    /// Only capacities the engine would accept are remembered, so junk
+    /// can't be written and the sheet reopens on the last good value.
+    func testRememberCapacity() {
+        let suite = "PowerBankTests-\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        Sheet.rememberCapacity(230, in: defaults)
+        XCTAssertEqual(defaults.double(forKey: Sheet.lastCapacityKey), 230)
+        Sheet.rememberCapacity(200_000, in: defaults)
+        XCTAssertEqual(defaults.double(forKey: Sheet.lastCapacityKey), 230)
+        Sheet.rememberCapacity(0, in: defaults)
+        XCTAssertEqual(defaults.double(forKey: Sheet.lastCapacityKey), 230)
+
+        let stored = defaults.double(forKey: Sheet.lastCapacityKey)
+        XCTAssertEqual(Sheet.initialCapacity(live: 0, lastUsed: stored), 230)
     }
 
     /// README's worked example: 7.37 Wh over an 11% drop → 67 Wh.
@@ -54,6 +77,12 @@ final class PowerBankTests: XCTestCase {
         XCTAssertNil(Sheet.calibratedCapacity(anchorPct: 90, usedWh: 2, nowPct: 88))   // 2% drop
         XCTAssertNil(Sheet.calibratedCapacity(anchorPct: 90, usedWh: 0, nowPct: 70))   // nothing drawn
         XCTAssertNil(Sheet.calibratedCapacity(anchorPct: 50, usedWh: 5, nowPct: 60))   // went up
+    }
+
+    /// A solve outside capacityRange is a bad reading, not a bank.
+    /// 4000 Wh over a 3% drop would be 133 333 Wh.
+    func testCalibrationRejectsOutOfRange() {
+        XCTAssertNil(Sheet.calibratedCapacity(anchorPct: 90, usedWh: 4000, nowPct: 87))
     }
 
     /// The two fields Calibrate divides, decoded from a real helper payload.

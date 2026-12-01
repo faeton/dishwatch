@@ -42,7 +42,8 @@ struct BatterySetupSheet: View {
     init(d: DishData,
          onAnchor: @escaping (_ pct: Double, _ wh: Double?) -> Void,
          onClear: (() -> Void)? = nil,
-         onDone: @escaping () -> Void = {}) {
+         onDone: @escaping () -> Void = {},
+         lastUsed: Double = UserDefaults.standard.double(forKey: BatterySetupSheet.lastCapacityKey)) {
         self.d = d
         self.onAnchor = onAnchor
         self.onClear = onClear
@@ -51,13 +52,13 @@ struct BatterySetupSheet: View {
         // reading, and reopening it at 100% made Start tracking refill an empty
         // bank and Calibrate measure from the wrong end.
         _charge = State(initialValue: d.bankAnchored ? d.bankPct : 100)
-        _capacity = State(initialValue: Self.initialCapacity(live: d.bankWh,
-                                                             lastUsed: UserDefaults.standard.double(forKey: Self.lastCapacityKey)))
+        _capacity = State(initialValue: Self.initialCapacity(live: d.bankWh, lastUsed: lastUsed))
     }
 
-    /// The capacity last sent to the engine, kept so a new anchor after a dish
-    /// restart (which drops the engine's anchor and with it `bankWh`) starts
-    /// from the user's bank rather than a preset.
+    /// The capacity of the last anchor the engine accepted, kept so a new
+    /// anchor after a dish restart (which drops the engine's anchor and with it
+    /// `bankWh`) starts from the user's bank rather than a preset. Saved only
+    /// on success: a failed anchor must not change what the sheet reopens on.
     static let lastCapacityKey = "bankCapacityWh"
     static let defaultCapacity: Double = 100
 
@@ -68,9 +69,11 @@ struct BatterySetupSheet: View {
         return defaultCapacity
     }
 
-    private func anchor(_ pct: Double, _ wh: Double) {
-        UserDefaults.standard.set(wh, forKey: Self.lastCapacityKey)
-        onAnchor(pct, wh)
+    /// Called by `AppState` once the engine accepts an anchor. Out-of-range
+    /// values are ignored, since `initialCapacity` would discard them anyway.
+    static func rememberCapacity(_ wh: Double, in defaults: UserDefaults = .standard) {
+        guard capacityRange.contains(wh) else { return }
+        defaults.set(wh, forKey: lastCapacityKey)
     }
 
     var body: some View {
@@ -172,7 +175,7 @@ struct BatterySetupSheet: View {
                           ? "Back-solve capacity from the charge drop since the last anchor"
                           : "Set an anchor first, then run for ~20 minutes")
                 Button {
-                    anchor(charge, capacity)
+                    onAnchor(charge, capacity)
                     onDone()
                     dismiss()
                 } label: {
@@ -282,7 +285,9 @@ struct BatterySetupSheet: View {
         let drop = anchorPct - nowPct
         guard drop >= 3, usedWh > 0 else { return nil }
         let solved = (usedWh / (drop / 100)).rounded()
-        return solved.isFinite && solved > 0 ? solved : nil
+        // Range-checked, not just > 0: an out-of-range result was sent to the
+        // engine and then dropped by `initialCapacity` on the next open.
+        return capacityRange.contains(solved) ? solved : nil
     }
 
     private func calibrate() {
@@ -291,7 +296,7 @@ struct BatterySetupSheet: View {
         capacity = solved
         // Re-anchor at the current reading with the solved capacity, so the
         // estimate immediately reflects it.
-        anchor(charge, solved)
+        onAnchor(charge, solved)
     }
 
     private func capacityPill(_ title: String, selected: Bool, _ tap: @escaping () -> Void) -> some View {

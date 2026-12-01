@@ -448,6 +448,7 @@ final class AppState: ObservableObject {
         }
         do {
             try await h.setAnchor(pct: pct, wh: wh)
+            if let wh { BatterySetupSheet.rememberCapacity(wh) }
             actionResult = wh.map { "Bank anchored at \(Int(pct))% · \(Int($0)) Wh" }
                 ?? "Bank anchored at \(Int(pct))%"
         } catch {
